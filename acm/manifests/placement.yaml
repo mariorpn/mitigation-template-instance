@@ -1,0 +1,31 @@
+apiVersion: cluster.open-cluster-management.io/v1beta1
+kind: Placement
+metadata:
+  name: placement-vap-restrict-template-instance
+  namespace: policies
+spec:
+  # Ajuste o ClusterSet conforme a organização do seu Hub ACM
+  clusterSets:
+    - default
+  predicates:
+    - requiredClusterSelector:
+        labelSelector:
+          matchExpressions:
+            - key: vendor
+              operator: In
+              values:
+                - OpenShift
+            - key: openshiftVersion-major-minor
+              operator: Exists
+            # Exclui apenas versões anteriores à 4.17 (sem ValidatingAdmissionPolicy)
+            # Cobre automaticamente 4.17 a 4.22 e todas as versões 5.x+
+            - key: openshiftVersion-major-minor
+              operator: NotIn
+              values:
+                - "4.10"
+                - "4.11"
+                - "4.12"
+                - "4.13"
+                - "4.14"
+                - "4.15"
+                - "4.16"

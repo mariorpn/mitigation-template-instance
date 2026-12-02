@@ -1,0 +1,10 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: restrict-template-instance-to-cluster-admin-binding
+spec:
+  policyName: restrict-template-instance-to-cluster-admin
+  # Para rollout sem impacto em produção, inicie com ["Audit", "Warn"] e depois altere para ["Deny", "Audit"]
+  validationActions:
+    - Deny
+    - Audit

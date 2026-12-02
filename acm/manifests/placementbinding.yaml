@@ -1,0 +1,13 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: PlacementBinding
+metadata:
+  name: binding-vap-restrict-template-instance
+  namespace: policies
+placementRef:
+  name: placement-vap-restrict-template-instance
+  apiGroup: cluster.open-cluster-management.io
+  kind: Placement
+subjects:
+  - name: policy-vap-restrict-template-instance
+    apiGroup: policy.open-cluster-management.io
+    kind: Policy

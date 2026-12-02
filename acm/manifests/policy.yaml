@@ -1,0 +1,59 @@
+apiVersion: policy.open-cluster-management.io/v1
+kind: Policy
+metadata:
+  name: policy-vap-restrict-template-instance
+  namespace: policies
+  annotations:
+    policy.open-cluster-management.io/standards: NIST SP 800-53
+    policy.open-cluster-management.io/categories: AC Access Control
+    policy.open-cluster-management.io/controls: AC-3 Access Enforcement
+spec:
+  disabled: false
+  # "enforce" faz o ACM criar e manter a ValidatingAdmissionPolicy nos clusters gerenciados.
+  # Para rollout sem impacto, mantenha "enforce" aqui e use validationActions: ["Audit", "Warn"] abaixo.
+  remediationAction: enforce
+  policy-templates:
+    - objectDefinition:
+        apiVersion: policy.open-cluster-management.io/v1
+        kind: ConfigurationPolicy
+        metadata:
+          name: vap-restrict-template-instance
+        spec:
+          remediationAction: enforce
+          severity: high
+          object-templates:
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: admissionregistration.k8s.io/v1
+                kind: ValidatingAdmissionPolicy
+                metadata:
+                  name: restrict-template-instance-to-cluster-admin
+                spec:
+                  failurePolicy: Fail
+                  matchConstraints:
+                    resourceRules:
+                      - apiGroups: ["template.openshift.io"]
+                        apiVersions: ["v1"]
+                        operations: ["CREATE", "UPDATE", "DELETE"]
+                        resources: ["templateinstances"]
+                  validations:
+                    - expression: >-
+                        request.userInfo.username.startsWith('system:serviceaccount:openshift-controller-manager:') ||
+                        authorizer.group('*').resource('*').check('*').allowed()
+                      messageExpression: >-
+                        "Acesso negado: o usuário '" + request.userInfo.username +
+                        "' não possui permissão de cluster-admin para manipular TemplateInstance (operação: " +
+                        request.operation + ")."
+
+            - complianceType: musthave
+              objectDefinition:
+                apiVersion: admissionregistration.k8s.io/v1
+                kind: ValidatingAdmissionPolicyBinding
+                metadata:
+                  name: restrict-template-instance-to-cluster-admin-binding
+                spec:
+                  policyName: restrict-template-instance-to-cluster-admin
+                  # Para rollout gradual sem impacto, inicie com ["Audit", "Warn"] e depois altere para ["Deny", "Audit"]
+                  validationActions:
+                    - Deny
+                    - Audit
