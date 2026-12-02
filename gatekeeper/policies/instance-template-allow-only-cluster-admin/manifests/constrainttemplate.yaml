@@ -1,0 +1,85 @@
+apiVersion: templates.gatekeeper.sh/v1
+kind: ConstraintTemplate
+metadata:
+  name: ocprestricttemplateinstance
+spec:
+  crd:
+    spec:
+      names:
+        kind: OcpRestrictTemplateInstance
+      validation:
+        openAPIV3Schema:
+          type: object
+          properties:
+            exemptUsers:
+              description: "Lista opcional de usuários (ou ServiceAccounts) liberados para manipular TemplateInstance sem possuir cluster-admin."
+              type: array
+              items:
+                type: string
+  targets:
+    - target: admission.k8s.gatekeeper.sh
+      rego: |
+        package ocprestricttemplateinstance
+
+        violation[{"msg": msg}] {
+          input.review.kind.kind == "TemplateInstance"
+          is_restricted_operation
+          not is_status_subresource
+          not is_cluster_admin
+          not is_openshift_template_controller
+          not is_exempt_user
+          msg := sprintf(
+            "Acesso negado: o usuário '%v' não possui a role 'cluster-admin' para manipular recursos TemplateInstance (operação: %v).",
+            [input.review.userInfo.username, input.review.operation],
+          )
+        }
+
+        is_restricted_operation {
+          ops := {"CREATE", "UPDATE", "DELETE"}
+          ops[input.review.operation]
+        }
+
+        # Libera usuários explicitamente listados em spec.parameters.exemptUsers
+        is_exempt_user {
+          input.parameters.exemptUsers[_] == input.review.userInfo.username
+        }
+
+        # Libera atualizações apenas no subresource /status
+        is_status_subresource {
+          input.review.subResource == "status"
+        }
+
+        # Libera os controladores internos do OCP (ex: template-instance-controller e finalizers)
+        is_openshift_template_controller {
+          startswith(input.review.userInfo.username, "system:serviceaccount:openshift-controller-manager:")
+        }
+
+        # 1. Libera o grupo nativo de superusuários (ex: system:admin)
+        is_cluster_admin {
+          input.review.userInfo.groups[_] == "system:masters"
+        }
+
+        # 2. Verifica se há ClusterRoleBinding apontando para 'cluster-admin'
+        is_cluster_admin {
+          crb := data.inventory.cluster["rbac.authorization.k8s.io/v1"].ClusterRoleBinding[_]
+          crb.roleRef.kind == "ClusterRole"
+          crb.roleRef.name == "cluster-admin"
+          subject := crb.subjects[_]
+          subject_matches_user(subject, input.review.userInfo)
+        }
+
+        subject_matches_user(subject, user_info) {
+          subject.kind == "User"
+          subject.name == user_info.username
+        }
+
+        subject_matches_user(subject, user_info) {
+          subject.kind == "Group"
+          user_info.groups[_] == subject.name
+        }
+
+        subject_matches_user(subject, user_info) {
+          subject.kind == "ServiceAccount"
+          sa_username := sprintf("system:serviceaccount:%s:%s", [subject.namespace, subject.name])
+          sa_username == user_info.username
+        }

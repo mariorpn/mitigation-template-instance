@@ -1,0 +1,84 @@
+kind: Suite
+apiVersion: test.gatekeeper.sh/v1alpha1
+metadata:
+  name: restrict-template-instance
+tests:
+  - name: restrict-template-instance-suite
+    template: ../manifests/constrainttemplate.yaml
+    constraint: ../manifests/constraint.yaml
+    cases:
+      - name: deny-create-regular-user
+        object: samples/deny-create-gtkeeper.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: yes
+            message: "operação: CREATE"
+      - name: deny-update-regular-user
+        object: samples/deny-update-gtkeeper.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: yes
+            message: "operação: UPDATE"
+      - name: deny-delete-regular-user
+        object: samples/deny-delete-gtkeeper.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: yes
+            message: "operação: DELETE"
+      - name: allow-create-cluster-admin-user
+        object: samples/allow-create-admin-user.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-create-cluster-admin-group
+        object: samples/allow-create-admin-group.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-create-cluster-admin-sa
+        object: samples/allow-create-admin-sa.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-create-system-masters
+        object: samples/allow-create-system-masters.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-update-openshift-controller
+        object: samples/allow-update-ocp-controller.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-update-status-subresource
+        object: samples/allow-update-status.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-create-exempt-user
+        object: samples/allow-create-exempt-user.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-update-exempt-user
+        object: samples/allow-update-exempt-user.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no
+      - name: allow-delete-exempt-user
+        object: samples/allow-delete-exempt-user.yaml
+        inventory:
+          - samples/inventory-crb.yaml
+        assertions:
+          - violations: no

@@ -1,0 +1,20 @@
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: OcpRestrictTemplateInstance
+metadata:
+  name: restrict-template-instance-to-cluster-admin
+spec:
+  enforcementAction: scoped
+  scopedEnforcementActions:
+    - action: deny
+      enforcementPoints:
+        - name: validation.gatekeeper.sh
+        - name: audit.gatekeeper.sh
+        - name: gator.gatekeeper.sh
+  match:
+    kinds:
+      - apiGroups: ["template.openshift.io"]
+        kinds: ["TemplateInstance"]
+  parameters:
+    exemptUsers:
+      - "usuario-excecao"
+      # - "system:serviceaccount:meu-ns:minha-sa"
